@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Real-time online multiplayer Stone Paper Scissors game powered by Firebase Realtime Database. Play Quick Match or create a private room with a 6-character code.">
+  <meta name="theme-color" content="#070b14">
+  <title>Stone Paper Scissors — Online Multiplayer Arena</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Outfit:wght@500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Ambient animated backdrop (decorative, GPU-composited) -->
+  <div class="ambient-bg" aria-hidden="true">
+    <span class="orb orb-cyan"></span>
+    <span class="orb orb-rose"></span>
+    <span class="orb orb-amber"></span>
+    <span class="grid-overlay"></span>
+  </div>
+
+  <!-- Confetti canvas for victory celebrations -->
+  <canvas id="confettiCanvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- Global Top Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <button type="button" class="brand-btn" id="brandHomeBtn" aria-label="Stone Paper Scissors home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="28" height="28" fill="none">
+            <rect x="2" y="2" width="32" height="32" rx="9" fill="url(#brandGrad)" opacity="0.18" stroke="url(#brandGrad)" stroke-width="1.75"/>
+            <path d="M12.5 19.5c0-3.2 2.4-5.5 5.5-5.5s5.5 2.3 5.5 5.5-1.9 5.5-5.5 5.5-5.5-2.3-5.5-5.5Z" stroke="#22d3ee" stroke-width="2"/>
+            <path d="m14 11 4 4 4-4" stroke="#f43f5e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <defs>
+              <linearGradient id="brandGrad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#22d3ee"/>
+                <stop offset="1" stop-color="#f43f5e"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-title">SPS <span class="accent-cyan">ARENA</span></span>
+          <span class="brand-tag">Live Multiplayer</span>
+        </span>
+      </button>
+    </div>
+
+    <div class="topbar-actions">
+      <!-- Global connection status pill -->
+      <div class="conn-pill" id="globalConnPill" data-state="connecting" role="status" aria-live="polite">
+        <span class="conn-dot" aria-hidden="true"></span>
+        <span class="conn-label" id="globalConnLabel">Connecting…</span>
+      </div>
+
+      <button type="button" class="icon-btn" id="statsOpenBtn" aria-label="View player statistics" title="Your Stats">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/>
+        </svg>
+      </button>
+
+      <button type="button" class="icon-btn" id="rulesOpenBtn" aria-label="How to play and rules" title="Rules">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>
+        </svg>
+      </button>
+
+      <button type="button" class="icon-btn" id="soundToggleBtn" aria-label="Mute sound effects" aria-pressed="false" title="Toggle Sound">
+        <svg class="icon-sound-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+        </svg>
+        <svg class="icon-sound-off" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Firebase Not Configured Banner -->
+  <div class="setup-banner" id="setupBanner" hidden role="alert">
+    <div class="setup-banner-inner">
+      <span class="setup-badge">SETUP REQUIRED</span>
+      <p>Firebase is not configured yet. Add your project keys in <code>firebase-config.js</code> to enable live online multiplayer.</p>
+      <button type="button" class="btn btn-sm btn-ghost" id="setupGuideBtn">Setup Guide</button>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div class="toast-region" id="toastRegion" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Main Content -->
+  <main class="app-shell">
+
+    <!-- ================================================================
+         SCREEN 1: LANDING
+         ================================================================ -->
+    <section class="screen screen-landing" id="screenLanding" data-active="true" aria-labelledby="landingHeading">
+      <div class="hero">
+        <div class="hero-eyebrow">
+          <span class="eyebrow-dot" aria-hidden="true"></span>
+          Real-Time 1v1 Multiplayer Duel
+        </div>
+        <h1 class="hero-title" id="landingHeading">
+          Stone <span class="title-accent-cyan">Paper</span> <span class="title-accent-rose">Scissors</span>
+        </h1>
+        <p class="hero-subtitle">
+          Challenge friends or battle live opponents from any device. Blind simultaneous picks, instant reveals, and synchronized Best-of-5 matches.
+        </p>
+      </div>
+
+      <!-- Player Profile Card -->
+      <div class="card profile-card">
+        <div class="profile-row">
+          <div class="avatar-picker-wrap">
+            <button type="button" class="avatar-current" id="avatarPickerBtn" aria-label="Change avatar" aria-expanded="false" aria-controls="avatarMenu">
+              <span id="selectedAvatarEmoji" aria-hidden="true">⚡</span>
+              <span class="avatar-edit-badge" aria-hidden="true">✎</span>
+            </button>
+            <div class="avatar-grid" id="avatarMenu" hidden role="group" aria-label="Choose your avatar"></div>
+          </div>
+
+          <div class="field-group profile-name-field">
+            <label for="playerNameInput" class="field-label">Display Name</label>
+            <input
+              type="text"
+              id="playerNameInput"
+              class="text-input"
+              maxlength="20"
+              placeholder="Enter your player tag"
+              autocomplete="nickname"
+              spellcheck="false"
+            >
+          </div>
+
+          <div class="field-group match-length-field">
+            <label for="matchLengthSelect" class="field-label">Match Format</label>
+            <select id="matchLengthSelect" class="select-input">
+              <option value="3">Best of 3 (First to 2)</option>
+              <option value="5" selected>Best of 5 (First to 3)</option>
+              <option value="7">Best of 7 (First to 4)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Inline profile / status bar -->
+        <div class="profile-meta">
+          <span class="player-id-chip" id="playerStatusChip">
+            <span class="status-dot-sm" aria-hidden="true"></span>
+            <span id="playerStatusText">Signing in anonymously…</span>
+          </span>
+          <span class="inline-stats" id="landingInlineStats">
+            <span>W <strong id="miniWins">0</strong></span>
+            <span>L <strong id="miniLosses">0</strong></span>
+            <span>Streak <strong id="miniStreak" class="accent-amber">0🔥</strong></span>
+          </span>
+        </div>
+      </div>
+
+      <!-- Primary Action Cards -->
+      <div class="action-grid">
+        <button type="button" class="action-card action-primary" id="playOnlineBtn">
+          <span class="action-icon" aria-hidden="true">⚔️</span>
+          <span class="action-body">
+            <span class="action-title">Play Online</span>
+            <span class="action-desc">Quick Match against a live opponent searching now</span>
+          </span>
+          <span class="action-arrow" aria-hidden="true">→</span>
+        </button>
+
+        <button type="button" class="action-card action-cyan" id="createRoomBtn">
+          <span class="action-icon" aria-hidden="true">🛡️</span>
+          <span class="action-body">
+            <span class="action-title">Create Private Room</span>
+            <span class="action-desc">Generate a 6-character code &amp; invite a friend</span>
+          </span>
+          <span class="action-arrow" aria-hidden="true">→</span>
+        </button>
+      </div>
+
+      <!-- Join Room Form -->
+      <form class="card join-card" id="joinRoomForm" novalidate>
+        <div class="join-header">
+          <h2 class="join-title">Join a Friend’s Room</h2>
+          <span class="join-hint">Enter 6-character code</span>
+        </div>
+        <div class="join-row">
+          <label for="roomCodeInput" class="sr-only">6-character room code</label>
+          <input
+            type="text"
+            id="roomCodeInput"
+            class="text-input code-input"
+            maxlength="6"
+            placeholder="AB7K9Q"
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck="false"
+          >
+          <button type="submit" class="btn btn-rose btn-lg" id="joinRoomBtn">
+            <span class="btn-label">Join Room</span>
+            <span class="btn-spinner" hidden aria-hidden="true"></span>
+          </button>
+        </div>
+        <p class="form-error" id="landingError" role="alert" hidden></p>
+      </form>
+
+      <!-- Subtle live preview strip -->
+      <div class="features-strip" aria-label="Game highlights">
+        <div class="feature-item">
+          <span class="feature-icon" aria-hidden="true">🔒</span>
+          <span>Blind simultaneous moves</span>
+        </div>
+        <div class="feature-item">
+          <span class="feature-icon" aria-hidden="true">⚡</span>
+          <span>Instant Firebase sync</span>
+        </div>
+        <div class="feature-item">
+          <span class="feature-icon" aria-hidden="true">🔄</span>
+          <span>Reconnect on refresh</span>
+        </div>
+        <div class="feature-item">
+          <span class="feature-icon" aria-hidden="true">🏆</span>
+          <span>Best of 3 / 5 / 7 &amp; Rematch</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         SCREEN 2: QUICK MATCH SEARCHING
+         ================================================================ -->
+    <section class="screen screen-matchmaking" id="screenMatchmaking" hidden aria-labelledby="matchmakingHeading">
+      <div class="card matchmaking-card">
+        <div class="radar" aria-hidden="true">
+          <span class="radar-ring radar-ring-1"></span>
+          <span class="radar-ring radar-ring-2"></span>
+          <span class="radar-ring radar-ring-3"></span>
+          <span class="radar-center">⚔️</span>
+        </div>
+        <h2 id="matchmakingHeading" class="screen-heading">Searching for Opponent…</h2>
+        <p class="screen-sub" id="matchmakingStatus">Joining the live matchmaking queue</p>
+        <div class="matchmaking-meta">
+          <span class="pill" id="matchmakingTimer">0:00</span>
+          <span class="pill pill-cyan" id="matchmakingFormat">Best of 5</span>
+        </div>
+        <div class="matchmaking-actions">
+          <button type="button" class="btn btn-ghost" id="cancelMatchmakingBtn">Cancel Search</button>
+          <button type="button" class="btn btn-cyan" id="switchToPrivateBtn">Create Private Room Instead</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         SCREEN 3: WAITING LOBBY
+         ================================================================ -->
+    <section class="screen screen-lobby" id="screenLobby" hidden aria-labelledby="lobbyHeading">
+      <div class="lobby-header">
+        <div>
+          <p class="lobby-eyebrow" id="lobbyEyebrow">Private Match Lobby</p>
+          <h2 id="lobbyHeading" class="screen-heading">Waiting for Players</h2>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="lobbyLeaveBtn">Leave Room</button>
+      </div>
+
+      <!-- Prominent Room Code Share Card -->
+      <div class="card room-code-card" id="roomCodeCard">
+        <div class="room-code-meta">
+          <span class="field-label">Room Code</span>
+          <div class="room-code-display">
+            <span class="room-code-value" id="lobbyRoomCode">------</span>
+            <span class="copy-wrap">
+              <button type="button" class="btn btn-sm btn-cyan copy-btn" id="copyCodeBtn" aria-label="Copy room code">
+                <span class="copy-icon" aria-hidden="true">📋</span>
+                <span>Copy</span>
+              </button>
+              <span class="copy-tip" id="copyCodeTip" role="status"></span>
+            </span>
+          </div>
+        </div>
+
+        <div class="room-share-actions">
+          <button type="button" class="btn btn-rose" id="shareInviteBtn">
+            <span aria-hidden="true">🔗</span>
+            <span>Share Invite</span>
+          </button>
+          <div class="format-control" id="lobbyFormatWrap">
+            <label for="lobbyFormatSelect" class="sr-only">Match format</label>
+            <select id="lobbyFormatSelect" class="select-input select-sm">
+              <option value="3">Best of 3</option>
+              <option value="5" selected>Best of 5</option>
+              <option value="7">Best of 7</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Two-Slot Lobby Players -->
+      <div class="lobby-slots">
+        <article class="card lobby-player-card slot-p1" id="lobbyCardP1">
+          <span class="slot-badge">Player 1 • Host</span>
+          <div class="lobby-avatar" id="lobbyAvatarP1" aria-hidden="true">⚡</div>
+          <h3 class="lobby-player-name" id="lobbyNameP1">Waiting…</h3>
+          <div class="status-badge" id="lobbyConnP1" data-status="waiting">
+            <span class="status-dot-sm" aria-hidden="true"></span>
+            <span>Waiting</span>
+          </div>
+          <div class="ready-pill" id="lobbyReadyP1" data-ready="false">Not Ready</div>
+        </article>
+
+        <div class="lobby-vs" aria-hidden="true">
+          <span>VS</span>
+        </div>
+
+        <article class="card lobby-player-card slot-p2" id="lobbyCardP2">
+          <span class="slot-badge">Player 2</span>
+          <div class="lobby-avatar waiting-pulse" id="lobbyAvatarP2" aria-hidden="true">?</div>
+          <h3 class="lobby-player-name" id="lobbyNameP2">Waiting for opponent…</h3>
+          <div class="status-badge" id="lobbyConnP2" data-status="waiting">
+            <span class="status-dot-sm" aria-hidden="true"></span>
+            <span>Waiting to join</span>
+          </div>
+          <div class="ready-pill" id="lobbyReadyP2" data-ready="false">Waiting…</div>
+        </article>
+      </div>
+
+      <!-- Lobby Footer Controls -->
+      <div class="lobby-footer">
+        <p class="lobby-status-msg" id="lobbyStatusMsg" role="status" aria-live="polite">
+          Share the room code with your friend to begin.
+        </p>
+        <div class="lobby-btns">
+          <button type="button" class="btn btn-primary btn-lg" id="lobbyReadyBtn" disabled>
+            I’m Ready
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         SCREEN 4: LIVE GAME ARENA
+         ================================================================ -->
+    <section class="screen screen-arena" id="screenArena" hidden aria-label="Multiplayer match arena">
+      <!-- Top Match HUD -->
+      <div class="arena-hud">
+        <div class="hud-left">
+          <span class="hud-chip code-chip">Room <strong id="arenaRoomCode">------</strong></span>
+          <span class="hud-chip format-chip" id="arenaFormatLabel">Best of 5</span>
+        </div>
+        <div class="hud-center">
+          <span class="round-badge" id="arenaRoundBadge">Round 1</span>
+        </div>
+        <div class="hud-right">
+          <button type="button" class="btn btn-ghost btn-sm" id="arenaLeaveBtn">Leave Game</button>
+        </div>
+      </div>
+
+      <!-- Disconnect / Opponent Left Banner -->
+      <div class="alert-banner" id="arenaAlertBanner" hidden role="alert">
+        <span class="alert-banner-icon" aria-hidden="true">⚠️</span>
+        <span class="alert-banner-text" id="arenaAlertText"></span>
+        <button type="button" class="btn btn-sm btn-ghost" id="arenaAlertAction" hidden>Home</button>
+      </div>
+
+      <!-- Scoreboard -->
+      <div class="card scoreboard">
+        <div class="score-player score-self" id="scoreSelfPanel">
+          <div class="score-avatar" id="selfAvatar" aria-hidden="true">⚡</div>
+          <div class="score-info">
+            <div class="score-name-row">
+              <span class="score-name" id="selfName">You</span>
+              <span class="you-tag">YOU</span>
+            </div>
+            <div class="status-badge status-badge-sm" id="selfConnBadge" data-status="online">
+              <span class="status-dot-sm" aria-hidden="true"></span>
+              <span id="selfConnLabel">Online</span>
+            </div>
+          </div>
+          <div class="score-points-wrap">
+            <span class="score-num" id="selfScore">0</span>
+            <div class="win-pips" id="selfWinPips" aria-label="Your round wins"></div>
+          </div>
+        </div>
+
+        <div class="score-divider" aria-hidden="true">
+          <span class="vs-emblem">VS</span>
+        </div>
+
+        <div class="score-player score-opp" id="scoreOppPanel">
+          <div class="score-points-wrap score-points-left">
+            <span class="score-num" id="oppScore">0</span>
+            <div class="win-pips" id="oppWinPips" aria-label="Opponent round wins"></div>
+          </div>
+          <div class="score-info score-info-right">
+            <div class="score-name-row score-name-right">
+              <span class="score-name" id="oppName">Opponent</span>
+            </div>
+            <div class="status-badge status-badge-sm" id="oppConnBadge" data-status="online">
+              <span class="status-dot-sm" aria-hidden="true"></span>
+              <span id="oppConnLabel">Online</span>
+            </div>
+          </div>
+          <div class="score-avatar" id="oppAvatar" aria-hidden="true">🔥</div>
+        </div>
+      </div>
+
+      <!-- Battle Stage (Live Selection / Reveal) -->
+      <div class="card battle-stage" id="battleStage" data-phase="selecting">
+        <div class="stage-status" id="stageStatus" role="status" aria-live="polite">
+          Make your move!
+        </div>
+
+        <div class="arena-faceoff">
+          <!-- Your Card -->
+          <div class="fighter-card fighter-self" id="selfFighter">
+            <span class="fighter-label">Your Pick</span>
+            <div class="fighter-orb" id="selfPickOrb">
+              <span class="fighter-emoji" id="selfPickEmoji" aria-hidden="true">?</span>
+            </div>
+            <span class="fighter-caption" id="selfPickLabel">Choosing…</span>
+          </div>
+
+          <!-- Center VS / Outcome indicator -->
+          <div class="clash-center" id="clashCenter">
+            <span class="clash-text" id="clashText">VS</span>
+            <span class="clash-sub" id="clashSub">First to <strong id="targetWinsText">3</strong> wins</span>
+          </div>
+
+          <!-- Opponent Card -->
+          <div class="fighter-card fighter-opp" id="oppFighter">
+            <span class="fighter-label">Opponent</span>
+            <div class="fighter-orb" id="oppPickOrb">
+              <span class="fighter-emoji" id="oppPickEmoji" aria-hidden="true">?</span>
+            </div>
+            <span class="fighter-caption" id="oppPickLabel">Choosing…</span>
+          </div>
+        </div>
+
+        <!-- Result Actions Bar (visible during result phase) -->
+        <div class="result-bar" id="resultBar" hidden>
+          <div class="result-headline" id="resultHeadline">You won the round!</div>
+          <p class="result-reason" id="resultReason">Stone crushes Scissors</p>
+          <div class="result-controls">
+            <button type="button" class="btn btn-primary btn-lg" id="nextRoundBtn">
+              Next Round
+            </button>
+            <span class="next-round-note" id="nextRoundNote"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Choice Controls -->
+      <div class="choices-section" id="choicesSection">
+        <p class="choices-hint" id="choicesHint">Select your weapon — your opponent cannot see it until you both lock in.</p>
+        <div class="choices-grid" role="group" aria-label="Choose Stone, Paper, or Scissors">
+          <button type="button" class="choice-btn" data-move="stone" id="btnStone">
+            <span class="choice-glow" aria-hidden="true"></span>
+            <span class="choice-emoji" aria-hidden="true">🪨</span>
+            <span class="choice-name">Stone</span>
+            <span class="choice-beats">Beats Scissors</span>
+            <span class="choice-key" aria-hidden="true">1</span>
+          </button>
+
+          <button type="button" class="choice-btn" data-move="paper" id="btnPaper">
+            <span class="choice-glow" aria-hidden="true"></span>
+            <span class="choice-emoji" aria-hidden="true">📄</span>
+            <span class="choice-name">Paper</span>
+            <span class="choice-beats">Beats Stone</span>
+            <span class="choice-key" aria-hidden="true">2</span>
+          </button>
+
+          <button type="button" class="choice-btn" data-move="scissors" id="btnScissors">
+            <span class="choice-glow" aria-hidden="true"></span>
+            <span class="choice-emoji" aria-hidden="true">✂️</span>
+            <span class="choice-name">Scissors</span>
+            <span class="choice-beats">Beats Paper</span>
+            <span class="choice-key" aria-hidden="true">3</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Round History Strip -->
+      <div class="card history-card">
+        <div class="history-header">
+          <h3 class="history-title">Round History</h3>
+          <span class="history-count" id="historyCount">0 rounds played</span>
+        </div>
+        <div class="history-list" id="historyList">
+          <p class="history-empty">No rounds completed yet.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         SCREEN 5: MATCH RESULT / VICTORY
+         ================================================================ -->
+    <section class="screen screen-result" id="screenResult" hidden aria-labelledby="matchResultHeading">
+      <div class="card match-result-card" id="matchResultCard" data-outcome="win">
+        <div class="trophy-wrap" aria-hidden="true">
+          <span class="trophy-emoji" id="matchResultEmoji">🏆</span>
+        </div>
+        <p class="match-result-eyebrow" id="matchResultEyebrow">Match Complete</p>
+        <h2 class="match-result-title" id="matchResultHeading">Victory!</h2>
+        <p class="match-result-sub" id="matchResultSub">You outplayed your opponent in a Best of 5 duel.</p>
+
+        <div class="final-score-grid">
+          <div class="final-player" id="finalSelfBox">
+            <span class="final-avatar" id="finalSelfAvatar" aria-hidden="true">⚡</span>
+            <span class="final-name" id="finalSelfName">You</span>
+            <span class="final-score" id="finalSelfScore">3</span>
+          </div>
+          <span class="final-dash" aria-hidden="true">–</span>
+          <div class="final-player" id="finalOppBox">
+            <span class="final-avatar" id="finalOppAvatar" aria-hidden="true">🔥</span>
+            <span class="final-name" id="finalOppName">Opponent</span>
+            <span class="final-score" id="finalOppScore">1</span>
+          </div>
+        </div>
+
+        <!-- Round-by-round recap -->
+        <div class="result-history-recap" id="resultHistoryRecap"></div>
+
+        <!-- Rematch Status -->
+        <p class="rematch-status" id="rematchStatus" role="status" aria-live="polite"></p>
+
+        <div class="match-result-actions">
+          <button type="button" class="btn btn-primary btn-lg" id="rematchBtn">
+            🔄 Play Again / Rematch
+          </button>
+          <button type="button" class="btn btn-ghost btn-lg" id="resultHomeBtn">
+            Leave Room
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="app-footer">
+    <span>Built with HTML5, CSS3, Vanilla JS &amp; Firebase Realtime Database</span>
+    <span class="footer-sep" aria-hidden="true">•</span>
+    <button type="button" class="footer-link" id="footerSetupBtn">Firebase Setup</button>
+  </footer>
+
+  <!-- ==================================================================
+       DIALOGS (native <dialog> with showModal())
+       ================================================================== -->
+
+  <!-- Rules Dialog -->
+  <dialog id="rulesDialog" closedby="any" aria-labelledby="rulesDialogTitle">
+    <div class="dialog-header">
+      <h1 id="rulesDialogTitle" class="dialog-title">How to Play</h1>
+      <form method="dialog">
+        <button type="submit" class="icon-btn" aria-label="Close rules">✕</button>
+      </form>
+    </div>
+    <div class="dialog-body">
+      <ul class="rules-list">
+        <li><span aria-hidden="true">🪨</span> <strong>Stone</strong> crushes <strong>Scissors</strong></li>
+        <li><span aria-hidden="true">✂️</span> <strong>Scissors</strong> cuts <strong>Paper</strong></li>
+        <li><span aria-hidden="true">📄</span> <strong>Paper</strong> covers <strong>Stone</strong></li>
+        <li><span aria-hidden="true">🤝</span> Identical picks result in a <strong>Draw</strong></li>
+      </ul>
+      <div class="dialog-callout">
+        <h3>Multiplayer Flow</h3>
+        <p>Both players lock in independently. Your choice stays hidden from your opponent until both players submit. Default format is <strong>Best of 5</strong> (first to 3 wins). You can also switch to Best of 3 or Best of 7 before starting.</p>
+      </div>
+      <div class="dialog-callout">
+        <h3>Keyboard Shortcuts</h3>
+        <p>Press <kbd>1</kbd> for Stone, <kbd>2</kbd> for Paper, <kbd>3</kbd> for Scissors while playing.</p>
+      </div>
+    </div>
+    <form method="dialog" class="dialog-footer">
+      <button type="submit" class="btn btn-primary" autofocus>Got It</button>
+    </form>
+  </dialog>
+
+  <!-- Player Stats Dialog -->
+  <dialog id="statsDialog" closedby="any" aria-labelledby="statsDialogTitle">
+    <div class="dialog-header">
+      <h1 id="statsDialogTitle" class="dialog-title">Your Match Stats</h1>
+      <form method="dialog">
+        <button type="submit" class="icon-btn" aria-label="Close statistics">✕</button>
+      </form>
+    </div>
+    <div class="dialog-body">
+      <div class="stats-grid">
+        <div class="stat-tile">
+          <span class="stat-val" id="statMatches">0</span>
+          <span class="stat-lbl">Matches</span>
+        </div>
+        <div class="stat-tile stat-win">
+          <span class="stat-val" id="statWins">0</span>
+          <span class="stat-lbl">Wins</span>
+        </div>
+        <div class="stat-tile stat-loss">
+          <span class="stat-val" id="statLosses">0</span>
+          <span class="stat-lbl">Losses</span>
+        </div>
+        <div class="stat-tile">
+          <span class="stat-val" id="statDraws">0</span>
+          <span class="stat-lbl">Draws</span>
+        </div>
+        <div class="stat-tile stat-amber">
+          <span class="stat-val" id="statWinRate">0%</span>
+          <span class="stat-lbl">Win Rate</span>
+        </div>
+        <div class="stat-tile stat-amber">
+          <span class="stat-val" id="statBestStreak">0</span>
+          <span class="stat-lbl">Best Streak</span>
+        </div>
+        <div class="stat-tile">
+          <span class="stat-val" id="statCurrentStreak">0</span>
+          <span class="stat-lbl">Active Streak</span>
+        </div>
+        <div class="stat-tile">
+          <span class="stat-val" id="statFavMove">—</span>
+          <span class="stat-lbl">Favorite Pick</span>
+        </div>
+      </div>
+      <p class="stats-note">Synced to your anonymous Firebase player profile. Clearing site data resets your anonymous identity.</p>
+    </div>
+    <form method="dialog" class="dialog-footer">
+      <button type="submit" class="btn btn-ghost" autofocus>Close</button>
+    </form>
+  </dialog>
+
+  <!-- Leave Match Confirmation Dialog -->
+  <dialog id="leaveDialog" aria-labelledby="leaveDialogTitle">
+    <div class="dialog-header">
+      <h1 id="leaveDialogTitle" class="dialog-title">Leave this game?</h1>
+    </div>
+    <div class="dialog-body">
+      <p>Leaving now will notify your opponent and end your connection to this room.</p>
+    </div>
+    <form method="dialog" class="dialog-footer dialog-footer-split">
+      <button type="submit" value="cancel" class="btn btn-ghost" autofocus>Stay in Game</button>
+      <button type="submit" value="leave" class="btn btn-rose">Leave Room</button>
+    </form>
+  </dialog>
+
+  <!-- Firebase Setup Guide Dialog -->
+  <dialog id="setupDialog" closedby="any" aria-labelledby="setupDialogTitle">
+    <div class="dialog-header">
+      <h1 id="setupDialogTitle" class="dialog-title">Firebase Setup Required</h1>
+      <form method="dialog">
+        <button type="submit" class="icon-btn" aria-label="Close setup guide">✕</button>
+      </form>
+    </div>
+    <div class="dialog-body">
+      <p>This app uses real Firebase Realtime Database &amp; Anonymous Auth (no fake bots or simulated multiplayer). Complete these quick steps to go live:</p>
+      <ol class="setup-steps">
+        <li>Create a project at <a href="https://console.firebase.google.com/" target="_blank" rel="noopener noreferrer">Firebase Console</a>.</li>
+        <li>Open <strong>Authentication → Sign-in method</strong> and enable <strong>Anonymous</strong>.</li>
+        <li>Open <strong>Realtime Database → Create Database</strong> and choose a region.</li>
+        <li>Under <strong>Realtime Database → Rules</strong>, paste the contents of <code>database.rules.json</code> and publish.</li>
+        <li>Open <strong>Project Settings → General → Your apps</strong>, register a Web App, and paste your config into <code>firebase-config.js</code>.</li>
+        <li>Reload this page — you will connect automatically!</li>
+      </ol>
+      <p class="stats-note">See <code>README.md</code> for detailed local testing and Vercel / Netlify / GitHub Pages deployment guides.</p>
+    </div>
+    <form method="dialog" class="dialog-footer">
+      <button type="submit" class="btn btn-primary" autofocus>Close</button>
+    </form>
+  </dialog>
+
+  <!-- Firebase SDKs (Compat v10 CDN — works seamlessly on static hosts & Live Server) -->
+  <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <script defer src="firebase-config.js"></script>
+  <script defer src="script.js"></script>
+</body>
+</html>

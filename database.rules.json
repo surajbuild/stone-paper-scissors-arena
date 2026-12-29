@@ -1,0 +1,243 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "players": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
+        },
+        "avatar": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 8"
+        },
+        "stats": {
+          "matchesPlayed": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "wins": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "losses": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "draws": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "currentStreak": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "bestStreak": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "roundsWon": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "roundsLost": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "moves": {
+            "stone": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+            "paper": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+            "scissors": { ".validate": "newData.isNumber() && newData.val() >= 0" }
+          }
+        },
+        "recordedMatches": {
+          "$matchId": {
+            ".validate": "newData.isBoolean() && !data.exists()"
+          }
+        }
+      }
+    },
+
+    "matchmakingQueue": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && (auth.uid === $uid || (data.exists() && !data.child('matchedRoomCode').exists() && newData.child('matchedBy').val() === auth.uid && newData.child('matchedRoomCode').isString() && newData.child('matchedRoomCode').val().length === 6 && newData.child('uid').val() === data.child('uid').val()))",
+        "uid": {
+          ".validate": "newData.isString() && newData.val() === $uid"
+        },
+        "name": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
+        },
+        "avatar": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 8"
+        },
+        "bestOf": {
+          ".validate": "newData.val() === 3 || newData.val() === 5 || newData.val() === 7"
+        },
+        "matchedRoomCode": {
+          ".validate": "newData.isString() && newData.val().matches(/^[A-HJ-NP-Z2-9]{6}$/)"
+        },
+        "matchedBy": {
+          ".validate": "newData.isString() && newData.val().length > 0"
+        },
+        "online": {
+          ".validate": "newData.isBoolean()"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber()"
+        }
+      }
+    },
+
+    "rooms": {
+      "$roomCode": {
+        ".validate": "$roomCode.matches(/^[A-HJ-NP-Z2-9]{6}$/)",
+
+        "meta": {
+          ".read": "auth != null",
+          ".write": "auth != null && ((!data.exists() && newData.child('hostUid').val() === auth.uid) || (data.exists() && (auth.uid === root.child('rooms/' + $roomCode + '/slots/p1').val() || auth.uid === root.child('rooms/' + $roomCode + '/slots/p2').val())))",
+          "code": {
+            ".validate": "newData.val() === $roomCode"
+          },
+          "hostUid": {
+            ".validate": "newData.isString() && (!data.exists() || newData.val() === data.val())"
+          },
+          "isQuickMatch": {
+            ".validate": "newData.isBoolean()"
+          },
+          "expectedOpponent": {
+            ".validate": "newData.isString() || newData.val() === null"
+          },
+          "bestOf": {
+            ".validate": "newData.val() === 3 || newData.val() === 5 || newData.val() === 7"
+          },
+          "targetWins": {
+            ".validate": "newData.val() === 2 || newData.val() === 3 || newData.val() === 4"
+          },
+          "status": {
+            ".validate": "newData.val() === 'waiting' || newData.val() === 'playing' || newData.val() === 'finished' || newData.val() === 'abandoned'"
+          },
+          "createdAt": {
+            ".validate": "newData.isNumber() && (!data.exists() || newData.val() === data.val())"
+          },
+          "updatedAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "expiresAt": {
+            ".validate": "newData.isNumber()"
+          }
+        },
+
+        "slots": {
+          ".read": "auth != null",
+          "p1": {
+            ".write": "auth != null && !data.exists() && newData.val() === auth.uid",
+            ".validate": "newData.isString()"
+          },
+          "p2": {
+            ".write": "auth != null && !data.exists() && newData.val() === auth.uid && root.child('rooms/' + $roomCode + '/slots/p1').exists() && root.child('rooms/' + $roomCode + '/slots/p1').val() !== auth.uid && (!root.child('rooms/' + $roomCode + '/meta/expectedOpponent').exists() || root.child('rooms/' + $roomCode + '/meta/expectedOpponent').val() === auth.uid)",
+            ".validate": "newData.isString()"
+          }
+        },
+
+        "players": {
+          ".read": "auth != null && (auth.uid === root.child('rooms/' + $roomCode + '/slots/p1').val() || auth.uid === root.child('rooms/' + $roomCode + '/slots/p2').val())",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && (auth.uid === newData.parent().parent().child('slots/p1').val() || auth.uid === newData.parent().parent().child('slots/p2').val() || auth.uid === root.child('rooms/' + $roomCode + '/slots/p1').val() || auth.uid === root.child('rooms/' + $roomCode + '/slots/p2').val())",
+            "uid": {
+              ".validate": "newData.val() === $uid"
+            },
+            "slot": {
+              ".validate": "newData.val() === 'p1' || newData.val() === 'p2'"
+            },
+            "name": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
+            },
+            "avatar": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 8"
+            },
+            "online": {
+              ".validate": "newData.isBoolean()"
+            },
+            "status": {
+              ".validate": "newData.val() === 'online' || newData.val() === 'reconnecting' || newData.val() === 'disconnected' || newData.val() === 'left'"
+            },
+            "ready": {
+              ".validate": "newData.isBoolean()"
+            },
+            "left": {
+              ".validate": "newData.isBoolean()"
+            },
+            "lastSeen": {
+              ".validate": "newData.isNumber()"
+            }
+          }
+        },
+
+        "state": {
+          ".read": "auth != null && (auth.uid === root.child('rooms/' + $roomCode + '/slots/p1').val() || auth.uid === root.child('rooms/' + $roomCode + '/slots/p2').val())",
+          ".write": "auth != null && (auth.uid === root.child('rooms/' + $roomCode + '/slots/p1').val() || auth.uid === root.child('rooms/' + $roomCode + '/slots/p2').val() || (!data.exists() && newData.parent().child('slots/p1').val() === auth.uid))",
+          "matchNumber": {
+            ".validate": "newData.isNumber() && newData.val() >= 1"
+          },
+          "currentRound": {
+            ".validate": "newData.isNumber() && newData.val() >= 1"
+          },
+          "phase": {
+            ".validate": "newData.val() === 'lobby' || newData.val() === 'selecting' || newData.val() === 'revealing' || newData.val() === 'result' || newData.val() === 'finished'"
+          },
+          "resultAt": {
+            ".validate": "newData.isNumber() || newData.val() === null"
+          },
+          "matchWinnerSlot": {
+            ".validate": "newData.val() === 'p1' || newData.val() === 'p2' || newData.val() === 'draw' || newData.val() === null"
+          },
+          "updatedAt": {
+            ".validate": "newData.isNumber()"
+          }
+        },
+
+        "rounds": {
+          "$roundKey": {
+            "committed": {
+              ".read": "auth != null && (auth.uid === root.child('rooms/' + $roomCode + '/slots/p1').val() || auth.uid === root.child('rooms/' + $roomCode + '/slots/p2').val())",
+              "$uid": {
+                ".write": "auth != null && auth.uid === $uid && !data.exists() && (auth.uid === root.child('rooms/' + $roomCode + '/slots/p1').val() || auth.uid === root.child('rooms/' + $roomCode + '/slots/p2').val())",
+                "locked": {
+                  ".validate": "newData.val() === true"
+                },
+                "lockedAt": {
+                  ".validate": "newData.isNumber()"
+                }
+              }
+            },
+            "moves": {
+              "$uid": {
+                ".read": "auth != null && (auth.uid === $uid || ((auth.uid === root.child('rooms/' + $roomCode + '/slots/p1').val() || auth.uid === root.child('rooms/' + $roomCode + '/slots/p2').val()) && root.child('rooms/' + $roomCode + '/slots/p1').exists() && root.child('rooms/' + $roomCode + '/slots/p2').exists() && root.child('rooms/' + $roomCode + '/rounds/' + $roundKey + '/committed/' + root.child('rooms/' + $roomCode + '/slots/p1').val()).exists() && root.child('rooms/' + $roomCode + '/rounds/' + $roundKey + '/committed/' + root.child('rooms/' + $roomCode + '/slots/p2').val()).exists()))",
+                ".write": "auth != null && auth.uid === $uid && !data.exists() && (auth.uid === root.child('rooms/' + $roomCode + '/slots/p1').val() || auth.uid === root.child('rooms/' + $roomCode + '/slots/p2').val())",
+                ".validate": "newData.val() === 'stone' || newData.val() === 'paper' || newData.val() === 'scissors'"
+              }
+            }
+          }
+        },
+
+        "history": {
+          ".read": "auth != null && (auth.uid === root.child('rooms/' + $roomCode + '/slots/p1').val() || auth.uid === root.child('rooms/' + $roomCode + '/slots/p2').val())",
+          "$matchNumber": {
+            "$roundNumber": {
+              ".write": "auth != null && !data.exists() && (auth.uid === root.child('rooms/' + $roomCode + '/slots/p1').val() || auth.uid === root.child('rooms/' + $roomCode + '/slots/p2').val()) && root.child('rooms/' + $roomCode + '/rounds/' + $matchNumber + '_' + $roundNumber + '/committed/' + root.child('rooms/' + $roomCode + '/slots/p1').val()).exists() && root.child('rooms/' + $roomCode + '/rounds/' + $matchNumber + '_' + $roundNumber + '/committed/' + root.child('rooms/' + $roomCode + '/slots/p2').val()).exists()",
+              "matchNumber": { ".validate": "newData.isNumber()" },
+              "round": { ".validate": "newData.isNumber()" },
+              "p1Move": { ".validate": "newData.val() === 'stone' || newData.val() === 'paper' || newData.val() === 'scissors'" },
+              "p2Move": { ".validate": "newData.val() === 'stone' || newData.val() === 'paper' || newData.val() === 'scissors'" },
+              "winnerSlot": { ".validate": "newData.val() === 'p1' || newData.val() === 'p2' || newData.val() === 'draw'" },
+              "resolvedBy": { ".validate": "newData.isString()" },
+              "resolvedAt": { ".validate": "newData.isNumber()" }
+            }
+          }
+        },
+
+        "nextRoundReady": {
+          ".read": "auth != null && (auth.uid === root.child('rooms/' + $roomCode + '/slots/p1').val() || auth.uid === root.child('rooms/' + $roomCode + '/slots/p2').val())",
+          "$roundKey": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && (auth.uid === root.child('rooms/' + $roomCode + '/slots/p1').val() || auth.uid === root.child('rooms/' + $roomCode + '/slots/p2').val())",
+              ".validate": "newData.isBoolean()"
+            }
+          }
+        },
+
+        "rematchVotes": {
+          ".read": "auth != null && (auth.uid === root.child('rooms/' + $roomCode + '/slots/p1').val() || auth.uid === root.child('rooms/' + $roomCode + '/slots/p2').val())",
+          "$matchNumber": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && (auth.uid === root.child('rooms/' + $roomCode + '/slots/p1').val() || auth.uid === root.child('rooms/' + $roomCode + '/slots/p2').val())",
+              ".validate": "newData.isBoolean()"
+            }
+          }
+        }
+      }
+    }
+  }
+}

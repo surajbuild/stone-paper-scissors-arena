@@ -1,0 +1,11 @@
+# Vercel local project link
+.vercel
+
+# Environment / local secrets
+.env
+.env.*
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+*.log
